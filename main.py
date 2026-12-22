@@ -10,5 +10,4 @@ if __name__ == "__main__":
         sys.argv[1] = str(Path(sys.argv[1]).expanduser())
     else:
         sys.argv.append(str(Path(__file__).parent / "config.json"))
-
     main()
