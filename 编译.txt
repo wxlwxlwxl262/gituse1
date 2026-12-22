@@ -1,0 +1,101 @@
+E:\POWtest\defaultcomm>pyinstaller --onedir --windowed --name SerialScope ^
+More?   --hidden-import serial.tools.list_ports ^
+More?   main.py
+209 INFO: PyInstaller: 6.20.0, contrib hooks: 2026.5
+209 INFO: Python: 3.13.13
+261 INFO: Platform: Windows-10-10.0.19045-SP0
+261 INFO: Python environment: C:\Users\小新\AppData\Local\Programs\Python\Python313
+264 INFO: wrote E:\POWtest\defaultcomm\SerialScope.spec
+270 INFO: Module search paths (PYTHONPATH):
+['C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Scripts\\pyinstaller.exe',
+ 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\python313.zip',
+ 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\DLLs',
+ 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib',
+ 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313',
+ 'C:\\Users\\小新\\AppData\\Roaming\\Python\\Python313\\site-packages',
+ 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages',
+ 'E:\\POWtest\\defaultcomm']
+759 INFO: checking Analysis
+895 INFO: Building because hiddenimports changed
+896 INFO: Looking for Python shared library...
+897 INFO: Using Python shared library: C:\Users\小新\AppData\Local\Programs\Python\Python313\python313.dll
+899 INFO: Running Analysis Analysis-00.toc
+900 INFO: Target bytecode optimization level: 0
+900 INFO: Initializing module dependency graph...
+902 INFO: Initializing module graph hook caches...
+930 INFO: Analyzing modules for base_library.zip ...
+2833 INFO: Processing standard module hook 'hook-encodings.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+5625 INFO: Processing standard module hook 'hook-pickle.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+7305 INFO: Processing standard module hook 'hook-heapq.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+8018 INFO: Caching module dependency graph...
+8091 INFO: Analyzing E:\POWtest\defaultcomm\main.py
+8317 INFO: Processing standard module hook 'hook-sysconfig.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+8324 INFO: Processing standard module hook 'hook-_ctypes.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+8499 INFO: Processing standard module hook 'hook-PySide6.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+8719 INFO: Processing standard module hook 'hook-shiboken6.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+9037 INFO: Processing standard module hook 'hook-PySide6.QtNetwork.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+12825 INFO: Processing standard module hook 'hook-PySide6.QtCore.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+17946 INFO: Processing standard module hook 'hook-PySide6.QtGui.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+40881 INFO: Processing standard module hook 'hook-PySide6.QtWidgets.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+45191 INFO: Processing standard module hook 'hook-numpy.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+45745 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\pre_safe_import_module'
+45746 INFO: SetuptoolsInfo: initializing cached setuptools info...
+46880 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+47175 INFO: Processing standard module hook 'hook-xml.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+48665 INFO: Processing standard module hook 'hook-platform.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+50900 INFO: Processing standard module hook 'hook-difflib.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+52020 INFO: Processing standard module hook 'hook-charset_normalizer.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+52608 INFO: Processing standard module hook 'hook-pyqtgraph.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\stdhooks'
+993 WARNING: Failed to collect submodules for 'pyqtgraph.jupyter' because importing 'pyqtgraph.jupyter' raised: ModuleNotFoundError: No module named 'jupyter_rfb'
+54556 INFO: hook-pyqtgraph: selected 'PySide6' as Qt bindings because hook for 'PySide6' has been run before.
+54740 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+54769 INFO: Processing standard module hook 'hook-PySide6.QtSvg.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+55622 INFO: Processing standard module hook 'hook-PySide6.QtOpenGLWidgets.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+56582 INFO: Processing standard module hook 'hook-PySide6.QtTest.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+58956 INFO: Processing standard module hook 'hook-xml.dom.domreg.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+61337 INFO: Processing module hooks (post-graph stage)...
+65197 INFO: Processing standard module hook 'hook-PySide6.QtOpenGL.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+70512 INFO: Performing binary vs. data reclassification (218 entries)
+70570 INFO: Looking for ctypes DLLs
+70594 WARNING: Ignoring /System/Library/Frameworks/IOKit.framework/IOKit imported from C:\Users\小新\AppData\Roaming\Python\Python313\site-packages\serial\tools\list_ports_osx.py - only basenames are supported with ctypes imports!
+70594 WARNING: Ignoring /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation imported from C:\Users\小新\AppData\Roaming\Python\Python313\site-packages\serial\tools\list_ports_osx.py - only basenames are supported with ctypes imports!
+70686 INFO: Analyzing run-time hooks ...
+70691 INFO: Including run-time hook 'pyi_rth_inspect.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+70696 INFO: Including run-time hook 'pyi_rth_pyqtgraph_multiprocess.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\_pyinstaller_hooks_contrib\\rthooks'
+70699 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+70703 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+70707 INFO: Including run-time hook 'pyi_rth_pyside6.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\rthooks'
+70710 INFO: Processing pre-find-module-path hook 'hook-_pyi_rth_utils.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks\\pre_find_module_path'
+70713 INFO: Processing standard module hook 'hook-_pyi_rth_utils.py' from 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PyInstaller\\hooks'
+70743 INFO: Creating base_library.zip...
+70779 INFO: Looking for dynamic libraries
+72009 INFO: Extra DLL search directories (AddDllDirectory): ['C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\shiboken6', 'C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\numpy.libs']
+72009 INFO: Extra DLL search directories (PATH): ['C:\\Users\\小新\\AppData\\Local\\Programs\\Python\\Python313\\Lib\\site-packages\\PySide6']
+74879 INFO: Warnings written to E:\POWtest\defaultcomm\build\SerialScope\warn-SerialScope.txt
+74970 INFO: Graph cross-reference written to E:\POWtest\defaultcomm\build\SerialScope\xref-SerialScope.html
+75023 INFO: checking PYZ
+75039 INFO: Building because toc changed
+75039 INFO: Building PYZ (ZlibArchive) E:\POWtest\defaultcomm\build\SerialScope\PYZ-00.pyz
+76029 INFO: Building PYZ (ZlibArchive) E:\POWtest\defaultcomm\build\SerialScope\PYZ-00.pyz completed successfully.
+76060 INFO: checking PKG
+76125 INFO: Building because toc changed
+76125 INFO: Building PKG (CArchive) SerialScope.pkg
+76188 INFO: Building PKG (CArchive) SerialScope.pkg completed successfully.
+76191 INFO: Bootloader C:\Users\小新\AppData\Local\Programs\Python\Python313\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\runw.exe
+76191 INFO: checking EXE
+76271 INFO: Rebuilding EXE-00.toc because SerialScope.exe missing
+76271 INFO: Building EXE from EXE-00.toc
+76271 INFO: Copying bootloader EXE to E:\POWtest\defaultcomm\build\SerialScope\SerialScope.exe
+76279 INFO: Copying icon to EXE
+76284 INFO: Copying 0 resources to EXE
+76284 INFO: Embedding manifest in EXE
+76289 INFO: Appending PKG archive to EXE
+76296 INFO: Fixing EXE headers
+76416 INFO: Building EXE from EXE-00.toc completed successfully.
+76424 INFO: checking COLLECT
+76424 INFO: Building COLLECT because COLLECT-00.toc is non existent
+76425 INFO: Building COLLECT COLLECT-00.toc
+77390 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+77404 INFO: Build complete! The results are available in: E:\POWtest\defaultcomm\dist
+
+E:\POWtest\defaultcomm>

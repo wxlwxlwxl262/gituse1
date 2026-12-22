@@ -1,18 +1,15 @@
-"""主窗口：每个字段一个子图，共享时间轴的实时波形显示。"""
+"""波形显示窗口：纯粹的图形显示，数据由主控台推送。"""
 
 import csv
 import sys
 import time
 from collections import deque
-from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
 from PySide6 import QtCore, QtGui, QtWidgets
-import serial.tools.list_ports
 
 from . import config as cfgmod
-from .source import SerialSource, MockSource
 
 COLORS = ["#4c9aff", "#ff9f43", "#2ecc71", "#e74c3c", "#9b59b6", "#1abc9c"]
 CURSOR_COLORS = ("#ffd166", "#06d6a0")
@@ -30,7 +27,6 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self.cfg = cfgmod.load(cfg_path)
         self.source = None
         self.capturing = False
-        self._ready_notified = False
         self.plots = {}
         self.curves = {}
         self.buffers = {}
@@ -38,9 +34,12 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self.lost = 0
         self._last_count = None
         self._info_err = False
-        self._lost_points = {}  # 记录每个通道的丢包位置 (x_idx)
+        self._lost_points = {}
 
-        self.resize(1100, 640)
+        self.resize(1000, 700)
+        screen = QtWidgets.QApplication.primaryScreen().availableGeometry()
+        self.move(screen.center().x() - 500, screen.center().y() - 350)
+        
         pg.setConfigOptions(antialias=False, background="#101418", foreground="#c8d0d8")
 
         central = QtWidgets.QWidget()
@@ -71,18 +70,9 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self._update)
         self.timer.start(33)
-        
-        self._port_timer = QtCore.QTimer(self)
-        self._port_timer.timeout.connect(self._check_port_changes)
-        self._port_timer.start(1000)
 
     def _build_toolbar(self):
         bar = QtWidgets.QHBoxLayout()
-
-        self.btn_start = QtWidgets.QPushButton("开始采集")
-        self.btn_start.setMinimumWidth(100)
-        self.btn_start.clicked.connect(self._toggle)
-        bar.addWidget(self.btn_start)
 
         self.btn_clear = QtWidgets.QPushButton("清空")
         self.btn_clear.clicked.connect(self._clear)
@@ -96,32 +86,6 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self.btn_load.setStyleSheet("color: #2ecc71;")
         self.btn_load.clicked.connect(self._load_csv)
         bar.addWidget(self.btn_load)
-
-        bar.addSpacing(12)
-        bar.addWidget(QtWidgets.QLabel("数据源"))
-        self.combo_source = QtWidgets.QComboBox()
-        self.combo_source.addItems(["串口设备", "模拟数据"])
-        self.combo_source.currentIndexChanged.connect(self._on_source_changed)
-        bar.addWidget(self.combo_source)
-
-        bar.addSpacing(6)
-        bar.addWidget(QtWidgets.QLabel("端口"))
-        self.combo_port = QtWidgets.QComboBox()
-        self._refresh_ports()
-        bar.addWidget(self.combo_port)
-
-        self.btn_refresh = QtWidgets.QPushButton("刷新")
-        self.btn_refresh.clicked.connect(self._refresh_ports)
-        bar.addWidget(self.btn_refresh)
-
-        bar.addSpacing(6)
-        bar.addWidget(QtWidgets.QLabel("波特率"))
-        self.spin_baud = QtWidgets.QSpinBox()
-        self.spin_baud.setRange(300, 25_000_000)
-        self.spin_baud.setSingleStep(1000)
-        self.spin_baud.setMinimumWidth(96)
-        self.spin_baud.setValue(int(self.cfg.uart_baud))
-        bar.addWidget(self.spin_baud)
 
         bar.addSpacing(12)
         self.chk_crc = QtWidgets.QCheckBox("CRC 校验")
@@ -171,25 +135,6 @@ class ScopeWindow(QtWidgets.QMainWindow):
         bar.addStretch(1)
         return bar
 
-    def _refresh_ports(self):
-        current_port = self.combo_port.currentData()
-        self.combo_port.clear()
-        ports = serial.tools.list_ports.comports()
-        for p in sorted(ports, key=lambda x: x.device):
-            self.combo_port.addItem(f"{p.device} - {p.description}", p.device)
-        if current_port:
-            idx = self.combo_port.findData(current_port)
-            if idx >= 0:
-                self.combo_port.setCurrentIndex(idx)
-
-    def _check_port_changes(self):
-        current_items = [self.combo_port.itemText(i) for i in range(self.combo_port.count())]
-        ports = serial.tools.list_ports.comports()
-        latest_items = [f"{p.device} - {p.description}" for p in sorted(ports, key=lambda x: x.device)]
-        if current_items != latest_items:
-            self._refresh_ports()
-            self.status.showMessage("检测到串口设备变化，已更新列表", 3000)
-
     def _build_curves(self):
         while self.splitter.count():
             widget = self.splitter.widget(0)
@@ -204,9 +149,9 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self._hover_dots = {}
         self._time_lines = {}
         self._amp_lines = {}
+        self._amp_placed = set()
         self._hover_proxies = []
         self._time_placed = False
-        self._amp_placed = set()
         self._syncing = False
         self._active_name = self.cfg.display[0] if self.cfg.display else None
         self.times.clear()
@@ -238,7 +183,6 @@ class ScopeWindow(QtWidgets.QMainWindow):
             vline.setVisible(False)
             plot.addItem(vline, ignoreBounds=True)
             
-            # 丢包标记 (红色 X)
             lost_item = pg.ScatterPlotItem(size=12, pen=pg.mkPen('#ff0033', width=2), brush=pg.mkBrush('#ff0033'), symbol='x')
             plot.addItem(lost_item, ignoreBounds=True)
 
@@ -280,7 +224,7 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self._fill_channel_menu()
         self._apply_visibility()
         if self.splitter.count() > 0:
-            self.splitter.setSizes([100] * self.splitter.count())
+            self.splitter.setSizes([self.height() // self.splitter.count()] * self.splitter.count())
         self._apply_trace_style()
 
     def _fill_channel_menu(self):
@@ -427,11 +371,7 @@ class ScopeWindow(QtWidgets.QMainWindow):
     def _set_active_plot(self, name):
         if name == self._active_name or name not in self._amp_lines:
             return
-        if self.chk_amp_cursor.isChecked():
-            for line in self._amp_lines.get(self._active_name, ()):
-                line.setVisible(False)
         self._active_name = name
-        self._apply_cursors()
 
     def _apply_cursors(self, *_args):
         show_time = self.chk_time_cursor.isChecked()
@@ -441,10 +381,12 @@ class ScopeWindow(QtWidgets.QMainWindow):
         for lines in self._time_lines.values():
             for line in lines:
                 line.setVisible(show_time)
-        if show_amp and self._active_name not in self._amp_placed:
-            self._place_amp_cursors()
+        if show_amp:
+            for name in self._visible_names():
+                if name not in self._amp_placed:
+                    self._place_amp_cursors(name)
         for name, lines in self._amp_lines.items():
-            visible = show_amp and name == self._active_name
+            visible = show_amp and name in self._visible_names()
             for line in lines:
                 line.setVisible(visible)
         self._update_cursor_label()
@@ -472,28 +414,25 @@ class ScopeWindow(QtWidgets.QMainWindow):
         self._time_placed = snapped
         return True
 
-    def _place_amp_cursors(self):
-        name = self._active_name
+    def _place_amp_cursors(self, name):
         if name not in self._amp_lines:
             return False
         _, (y0, y1) = self.plots[name].vb.viewRange()
         if y1 - y0 <= 0:
             return False
         y = self._y_cache.get(name, np.empty(0))
-        snapped = y.size > 0
-        if snapped:
-            i1 = self._nearest_index(y, y0 + (y1 - y0) / 3.0)
-            i2 = self._nearest_index(y, y0 + (y1 - y0) * 2.0 / 3.0)
-            values = (float(y[i1]), float(y[i2]))
+        if y.size > 0:
+            y_max = float(np.max(y))
+            y_min = float(np.min(y))
+            values = (y_max, y_min)
         else:
-            values = (y0 + (y1 - y0) / 3.0, y0 + (y1 - y0) * 2.0 / 3.0)
+            values = (y0 + (y1 - y0) * 2.0 / 3.0, y0 + (y1 - y0) / 3.0)
         lines = self._amp_lines[name]
         self._syncing = True
         lines[0].setValue(values[0])
         lines[1].setValue(values[1])
         self._syncing = False
-        if snapped:
-            self._amp_placed.add(name)
+        self._amp_placed.add(name)
         return True
 
     def _time_cursor_index(self, line):
@@ -531,7 +470,12 @@ class ScopeWindow(QtWidgets.QMainWindow):
 
     def _on_amp_cursor_finished(self, line):
         if self._syncing: return
-        name = self._active_name
+        name = None
+        for n, lines in self._amp_lines.items():
+            if line in lines:
+                name = n
+                break
+        if name is None: return
         y = self._y_cache.get(name)
         if y is not None and y.size:
             idx = self._nearest_index(y, line.value())
@@ -570,70 +514,112 @@ class ScopeWindow(QtWidgets.QMainWindow):
                 parts.append(f"时间 #{i1} {t1:.6f}s  #{i2} {t2:.6f}s  dt={span}")
             else:
                 parts.append(f"时间 t1={t1:.6f}s  t2={t2:.6f}s  dt={span}")
-        if self.chk_amp_cursor.isChecked() and self._active_name in self._amp_lines:
-            lines = self._amp_lines[self._active_name]
-            y1, y2 = lines[0].value(), lines[1].value()
-            field = self.cfg.field(self._active_name)
-            unit = f" {field.unit}" if field.unit else ""
-            parts.append(f"{field.label or self._active_name}: y1={y1:.6g}  y2={y2:.6g}  dy={abs(y2 - y1):.6g}{unit}")
+        if self.chk_amp_cursor.isChecked():
+            amp_parts = []
+            for name in self._visible_names():
+                if name in self._amp_lines:
+                    lines = self._amp_lines[name]
+                    y1, y2 = lines[0].value(), lines[1].value()
+                    field = self.cfg.field(name)
+                    unit = f" {field.unit}" if field.unit else ""
+                    lbl = field.label or name
+                    amp_parts.append(f"{lbl}: y1={y1:.3g} y2={y2:.3g} dy={abs(y2 - y1):.3g}{unit}")
+            if amp_parts:
+                parts.append("    ".join(amp_parts))
         self.lbl_cursor.setText("    ".join(parts))
 
     def _update_title(self):
-        self.setWindowTitle(f"串口波形采集工具")
+        self.setWindowTitle(f"波形显示窗口")
 
     def _on_crc_toggled(self, checked):
         self.cfg.crc_check = bool(checked)
-        self.status.showMessage("CRC 校验已开启" if checked else "CRC 校验已关闭（只校验帧头）", 3000)
 
-    def _on_source_changed(self):
-        if self.source is not None:
-            self._stop_capture()
-            self.source.close()
-            self.source = None
+    def _update_from_queue(self, pkt_queue):
+        """由主控台定时调用，将解析好的包推入波形显示缓冲区"""
+        if not self.isVisible():
+            return
+            
+        added = 0
+        while added < 50000:
+            try:
+                pkt = pkt_queue.get_nowait()
+            except Exception:
+                break
+            
+            t_s = len(self.times) * 0.001
+            self.times.append(t_s)
 
-    def _toggle(self):
-        if self.capturing:
-            self._stop_capture()
+            if self.cfg.counter_field:
+                count = int(pkt.values[self.cfg.counter_field]) & 0xFF
+                if self._last_count is not None:
+                    step = (count - self._last_count) & 0xFF
+                    if step > 1:
+                        self.lost += step - 1
+                        for name in self.cfg.display:
+                            if name not in self._lost_points:
+                                self._lost_points[name] = []
+                            self._lost_points[name].append(t_s)
+                self._last_count = count
+
+            for name in self.cfg.display:
+                self.buffers[name].append(pkt.values[name])
+            added += 1
+
+        if added > 0:
+            self._refresh_plots()
+
+    def _update(self):
+        """自身定时器，仅处理界面刷新和游标跟随"""
+        if not self.isVisible(): return
+        
+        source = self.source
+        if source and hasattr(source, 'error') and source.error:
+            self._info_err = True
+            self.lbl_info.setStyleSheet(INFO_ERROR)
+            self.lbl_info.setText(f"采集错误: {source.error}")
             return
 
-        self._clear()
-        self.lost = 0
-        self._last_count = None
-        self._info_err = False
-        self.lbl_info.setStyleSheet(INFO_NORMAL)
+        if not self.times: return
+        x = self._x_cache
+        if x.size > 0:
+            root = self._first_visible_plot()
+            if self.chk_scroll.isChecked() and source: # source存在即代表正在采集
+                span = self.spin_window.value()
+                root.setXRange(max(x[0], x[-1] - span), x[-1], padding=0)
 
-        if self.combo_source.currentIndex() == 0:
-            port = self.combo_port.currentData()
-            if not port:
-                self.status.showMessage("未选择有效串口", 3000)
-                return
-            baud = self.spin_baud.value()
-            if self.source is not None:
-                self.source.close()
-            self.source = SerialSource(self.cfg, port, baud)
-        else:
-            if self.source is not None:
-                self.source.close()
-            self.source = MockSource(self.cfg, packet_rate=2000.0)
-
-        self.capturing = True
-        self.status.clearMessage()
-        self.btn_start.setText("停止采集")
-
-    def _stop_capture(self):
-        source = self.source
-        if source is None:
-            self.capturing = False
-            self.btn_start.setText("开始采集")
-            return True
+    def _refresh_plots(self):
+        """实际绘制波形的内部方法"""
+        if not self.times: return
+        x = np.fromiter(self.times, dtype=np.float64, count=len(self.times))
+        self._x_cache = x
         
-        source.close()
-        self.source = None
-        
-        self.capturing = False
-        self.btn_start.setText("开始采集")
-        self.status.showMessage("已停止采集", 3000)
-        return True
+        for name, curve in self.curves.items():
+            y = np.fromiter(self.buffers[name], dtype=np.float64, count=len(self.buffers[name]))
+            self._y_cache[name] = y
+            curve.setData(x, y)
+            
+            lost_x = self._lost_points.get(name, [])
+            if lost_x:
+                idx = np.searchsorted(x, np.array(lost_x))
+                idx = np.clip(idx, 0, len(y)-1)
+                self.lost_marks[name].setData(x[idx], y[idx])
+            else:
+                self.lost_marks[name].setData([], [])
+
+        if self._tip.isVisible() and self._hover_idx is not None:
+            self._show_hover()
+
+        placed = False
+        if self.chk_time_cursor.isChecked() and not self._time_placed:
+            placed = self._place_time_cursors()
+        if self.chk_amp_cursor.isChecked():
+            for name in self._visible_names():
+                if name not in self._amp_placed:
+                    placed = self._place_amp_cursors(name) or placed
+        if placed:
+            self._update_cursor_label()
+
+        self._update_info(self.source)
 
     def _clear(self):
         self.times.clear()
@@ -662,7 +648,7 @@ class ScopeWindow(QtWidgets.QMainWindow):
 
     def _export_csv(self):
         if not self.times:
-            self.status.showMessage("暂无数据可导出", 3000)
+            QtWidgets.QMessageBox.information(self, "提示", "暂无数据可导出")
             return
         path, _ = QtWidgets.QFileDialog.getSaveFileName(self, "导出 CSV", "capture.csv", "CSV 文件 (*.csv)")
         if not path: return
@@ -677,22 +663,19 @@ class ScopeWindow(QtWidgets.QMainWindow):
                 for i in range(rows):
                     writer.writerow([f"{times[i]:.9f}"] + [columns[j][i] for j in range(len(names))])
         except OSError as exc:
-            self.status.showMessage(f"导出失败: {exc}", 0)
+            QtWidgets.QMessageBox.critical(self, "失败", f"导出失败: {exc}")
             return
-        self.status.showMessage(f"已导出 {rows} 行到 {path}", 5000)
+        QtWidgets.QMessageBox.information(self, "成功", f"已导出 {rows} 行到 {path}")
 
     def _load_csv(self):
-        """加载本地 CSV 文件"""
         path, _ = QtWidgets.QFileDialog.getOpenFileName(self, "加载 CSV 文件", "", "CSV 文件 (*.csv)")
         if not path: return
-
         try:
             with open(path, "r", newline="", encoding="utf-8-sig") as fp:
                 reader = csv.reader(fp)
                 header = next(reader)
                 if len(header) < 2 or header[0] != "time_s":
                     raise ValueError("CSV 文件格式不正确或缺少 time_s 列。")
-                
                 names = list(self.cfg.display)
                 col_map = {}
                 for n in names:
@@ -701,10 +684,7 @@ class ScopeWindow(QtWidgets.QMainWindow):
                         col_map[n] = header.index(label)
                     else:
                         raise ValueError(f"CSV 文件中找不到通道: {label}")
-
-                self._stop_capture()
                 self._clear()
-
                 count = 0
                 for row in reader:
                     if not row: continue
@@ -717,115 +697,23 @@ class ScopeWindow(QtWidgets.QMainWindow):
                             self.buffers[n].append(val)
                         count += 1
                     except (ValueError, IndexError):
-                        continue # 跳过损坏的行
-
+                        continue
                 if count == 0:
                     raise ValueError("CSV 文件中没有可用的有效数据行。")
-
-                self.status.showMessage(f"成功加载 {count} 行数据", 5000)
-                self.lbl_info.setText(f"已加载 CSV: {count} 行")
-
+                self._refresh_plots()
+                QtWidgets.QMessageBox.information(self, "成功", f"成功加载 {count} 行数据")
         except Exception as e:
             self._clear()
             QtWidgets.QMessageBox.critical(self, "加载失败", f"读取 CSV 文件时出错:\n{str(e)}")
 
-    def _update(self):
-        source = self.source
-        if source is None: return
-
-        added = 0
-        while added < 50000:
-            try:
-                pkt = source.queue.get_nowait()
-            except Exception:
-                break
-            
-            # 固定 1ms 间隔排列
-            t_s = len(self.times) * 0.001
-            self.times.append(t_s)
-
-            if self.cfg.counter_field:
-                count = int(pkt.values[self.cfg.counter_field]) & 0xFF
-                if self._last_count is not None:
-                    step = (count - self._last_count) & 0xFF
-                    if step > 1:
-                        self.lost += step - 1
-                        # 在当前包位置标记丢包
-                        for name in self.cfg.display:
-                            if name not in self._lost_points:
-                                self._lost_points[name] = []
-                            self._lost_points[name].append(t_s)
-                self._last_count = count
-
-            for name in self.cfg.display:
-                self.buffers[name].append(pkt.values[name])
-            added += 1
-
-        if source.error:
-            self._info_err = True
-            self.lbl_info.setStyleSheet(INFO_ERROR)
-            if self.capturing:
-                self._stop_capture()
-            return
-
-        self._update_info(source)
-
-        if not self.times: return
-
-        x = np.fromiter(self.times, dtype=np.float64, count=len(self.times))
-        self._x_cache = x
-        
-        for name, curve in self.curves.items():
-            y = np.fromiter(self.buffers[name], dtype=np.float64, count=len(self.buffers[name]))
-            self._y_cache[name] = y
-            curve.setData(x, y)
-            
-            # 更新丢包标记
-            lost_x = self._lost_points.get(name, [])
-            if lost_x:
-                idx = np.searchsorted(x, np.array(lost_x))
-                idx = np.clip(idx, 0, len(y)-1)
-                self.lost_marks[name].setData(x[idx], y[idx])
-            else:
-                self.lost_marks[name].setData([], [])
-
-        if self._tip.isVisible() and self._hover_idx is not None:
-            self._show_hover()
-
-        placed = False
-        if self.chk_time_cursor.isChecked() and not self._time_placed:
-            placed = self._place_time_cursors()
-        if self.chk_amp_cursor.isChecked() and self._active_name not in self._amp_placed:
-            placed = self._place_amp_cursors() or placed
-        if placed:
-            self._update_cursor_label()
-
-        root = self._first_visible_plot()
-        if self.chk_scroll.isChecked() and self.capturing:
-            span = self.spin_window.value()
-            root.setXRange(max(x[0], x[-1] - span), x[-1], padding=0)
-
     def _update_info(self, source):
         info = f"包: {len(self.times)}   丢包: {self.lost}"
-        if hasattr(source, 'bad'):
+        if source and hasattr(source, 'bad'):
             info += f"   坏帧: {source.bad}   丢弃: {source.dropped}"
             if source.bad and source.last_error:
-                info += f"   包错误: {source.last_error}"
-        err = bool(getattr(source, "bad", 0) or getattr(source, "dropped", 0) or self.lost)
+                info += f"   错误: {source.last_error}"
+        err = bool(source and (getattr(source, "bad", 0) or getattr(source, "dropped", 0) or self.lost))
         if err != self._info_err:
             self._info_err = err
             self.lbl_info.setStyleSheet(INFO_ERROR if err else INFO_NORMAL)
         self.lbl_info.setText(info)
-
-    def closeEvent(self, event):
-        if self.source is not None:
-            self.source.close()
-        super().closeEvent(event)
-
-def main():
-    app = QtWidgets.QApplication(sys.argv)
-    app.setFont(QtGui.QFont("Microsoft YaHei", 9))
-    path = sys.argv[1] if len(sys.argv) > 1 else "config.json"
-    win = ScopeWindow(path)
-    win.show()
-    sys.exit(app.exec())

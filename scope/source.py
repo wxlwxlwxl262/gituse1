@@ -18,6 +18,8 @@ class PacketSource:
     def __init__(self, cfg: Config, maxsize: int = 200000):
         self.cfg = cfg
         self.queue: queue.Queue = queue.Queue(maxsize=maxsize)
+        # 原始接收字节流 (时间戳, bytes)，与解码后的包队列分开，供串口助手显示/保存
+        self.raw_queue: queue.Queue = queue.Queue(maxsize=100000)
         self._stop_event = threading.Event()
         self.error: Optional[str] = None
         self.bad = 0
@@ -35,14 +37,29 @@ class PacketSource:
 
 class SerialSource(PacketSource):
     """串口真实采集源：独立线程安全读取，支持热插拔感知与异常隔离。"""
-    def __init__(self, cfg: Config, port: str, baud: int):
+    def __init__(self, cfg: Config, port: str, baud: int,
+                 bytesize: int = 8, parity: str = serial.PARITY_NONE,
+                 stopbits: float = serial.STOPBITS_ONE):
         super().__init__(cfg)
         self.port = port
         self.baud = baud
+        self.bytesize = bytesize
+        self.parity = parity
+        self.stopbits = stopbits
         self.ser = None
         self.ready = False
+        # 写操作锁：主线程单次发送、定时发送和多行发送线程可能同时写，pyserial 不保证并发写安全
+        self._write_lock = threading.Lock()
         self._thread = threading.Thread(target=self._run_wrapper, daemon=True)
         self._thread.start()
+
+    def write(self, data: bytes) -> int:
+        """线程安全地发送数据，返回实际写入字节数。"""
+        with self._write_lock:
+            ser = self.ser
+            if ser is None or not ser.is_open:
+                raise OSError("串口未打开")
+            return ser.write(data)
 
     def _run_wrapper(self):
         """线程外层保护，防止任何异常导致线程静默崩溃。"""
@@ -72,8 +89,10 @@ class SerialSource(PacketSource):
         self.ready = False
 
         try:
-            # 动态打开串口
-            self.ser = serial.Serial(self.port, self.baud, timeout=0.05)
+            # 动态打开串口（数据位/校验/停止位在打开时一次性生效，避免与读线程竞争）
+            self.ser = serial.Serial(self.port, self.baud, bytesize=self.bytesize,
+                                     parity=self.parity, stopbits=self.stopbits,
+                                     timeout=0.05, write_timeout=1.0)
             self.ready = True
         except Exception as exc:
             self.error = f"打开串口失败: {exc}"
@@ -92,9 +111,15 @@ class SerialSource(PacketSource):
                 # 2. 非阻塞安全读取
                 raw = self.ser.read(self.ser.in_waiting or 64)
                 
-                # 3. 处理数据
+                # 3. 处理数据：原始字节单独入队，供接收框直接显示（不经帧解析）
                 if raw:
-                    t_ns = time.time() * 1e9
+                    now = time.time()
+                    try:
+                        self.raw_queue.put_nowait((now, raw))
+                    except queue.Full:
+                        self.dropped += 1
+
+                    t_ns = now * 1e9
                     events = [(t_ns + i * 1e6 / self.baud, b) for i, b in enumerate(raw)]
                     packets, bad = assembler.feed(events)
                     self.bad += bad
@@ -116,10 +141,10 @@ class SerialSource(PacketSource):
 
     def close(self):
         self.stop()
-        self._safe_close()
-        # 等待线程最多0.5秒确保完全退出，防止死锁
+        # 先等读线程自行退出，再关闭句柄，避免在 read() 进行中 close 造成异常/卡死
         if self._thread.is_alive():
-            self._thread.join(timeout=0.5)
+            self._thread.join(timeout=1.0)
+        self._safe_close()
 
 
 class MockSource(PacketSource):

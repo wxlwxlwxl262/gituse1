@@ -1,0 +1,25 @@
+{
+  "protocol": "uart",
+  "samplerate": 100000000,
+  "spi_freq": 10000000,
+  "channels": { "cs": 0, "clk": 1, "mosi": 2 },
+  "cs_active_low": true,
+  "cpol": 0,
+  "cpha": 0,
+  "msb_first": true,
+  "min_pulse_ns": 40,
+  "i2c": { "scl": 1, "sda": 2, "samplerate": 100000000, "address": null },
+  "uart": { "rx": 2, "baud": 115200, "samplerate": 100000000 },
+  "fields": [
+    { "name": "header", "bits": 8, "type": "uint", "endian": "big", "fixed": "0x5A" },
+    { "name": "count", "bits": 8, "type": "uint", "endian": "big", "counter": true },
+    { "name": "ch1", "label": "pwmCal", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "ch2", "label": "adcPid", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "ch3", "label": "pidTemp", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "ch4", "label": "iCal", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "ch5", "label": "pCal", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "ch6", "label": "dCal", "bits": 32, "type": "int", "endian": "big", "scale": 1.0, "unit": "" },
+    { "name": "crc", "bits": 16, "type": "uint", "endian": "big", "crc": true }
+  ],
+  "display": ["ch1", "ch2", "ch3", "ch4", "ch5", "ch6"]
+}
